@@ -1,0 +1,10 @@
+MANIFEST_OK files=85
+PIPI_IDENTITY_EXACT_ZERO: OK
+DENSITY_CEILINGS A00=0.5731591683 A0pi_site=0.4501581581
+ANDERSON_3X3_WEYL eLB=-0.9784332397 sectors=55 max_weyl=3.12e-10
+EUB_STRIP_SEAM n=1/2:-0.8336857781 n=3/4:-0.7702633305 n=7/8:-0.6636849893 n=1:-0.4965878100
+MU_BRACKET [-0.385993, 3.854763]
+SOS_ARB60_UNCOND_SELF A00<=0.502895 A0pi_site<=0.400797
+SOS_ARB60_UNCOND_REF_0.745 A00<=0.484825 A0pi_site<=0.382727
+ED_4X4_A1M E0=-12.098486705374 res0=1.00e-11 gap_Tpxm=0.1129203273 E0_Thhmp=-11.9056186299
+SUMMARY_JSON {"A00_dens": 0.5731591683, "A00_uncond_ref_0p745": 0.48482507, "A00_uncond_self": 0.50289507, "A0pi_site_dens": 0.4501581581, "A0pi_uncond_ref_0p745": 0.38272697, "A0pi_uncond_self": 0.40079697, "E0_4x4_A1m": -12.098486705374, "E0_Thhmp": -11.9056186299, "P_L_0pi_conn": 0.002079308463, "P_L_0pi_raw": 0.007084553965, "P_L_conn": 0.000818132014, "P_L_pipi": 3.39e-21, "P_L_raw": 0.013294827027, "Q_L_conn": -6.66439225e-05, "Q_L_raw": 0.003808606841, "anderson_3x3_eLB": -0.9784332397, "anderson_3x3_max_weyl": 3.12e-10, "anderson_3x3_sectors": 55, "arb_dps": 60, "block": "H15", "claim_type": "partial_result", "eUB_0p500": -0.8336857781, "eUB_0p750": -0.7702633305, "eUB_0p875": -0.6636849893, "eUB_1p000": -0.49658781, "gap_4x4_Tpxm": 0.1129203273, "manifest_files": 85, "mu_bracket_max": 3.85476344, "mu_bracket_min": -0.38599323, "pipi_identity_exact_zero": true, "problem": "PC-4354", "res0_4x4_A1m": 1e-11}
