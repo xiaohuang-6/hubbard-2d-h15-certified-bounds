@@ -11,7 +11,7 @@ Reproducible verification package for **PC-4354**, collection block **H15** (*Wi
 2. **Exact $(\pi,\pi)$ identity, density-only ceilings, and 60-dps `flint.arb` primal SOS pairing ceilings (Theorem 2):**
    - Exact operator identity $\sum_x (-1)^{x_x + x_y} \Delta_x \equiv 0$ (symbolic integer verification on the $4\times 4$ periodic torus; numerical check $P_L^{(\pi,\pi)} = 3.39 \times 10^{-21}$).
    - Exact density-only ceilings $A_{0,0}^{\mathrm{dens}} = 4\sqrt{2}/\pi^2 \approx 0.573159$ and $A_{0,\pi}^{\mathrm{site,dens}} = \sqrt{2}/\pi \approx 0.450158$.
-   - Continuous-Brillouin-zone 60-dps `flint.arb` 2nd-order 4-corner Taylor quadtree certificates (`certify_sos_v3.py`, certified spectral norm $\|G_r\|_2$ and interval cosine remainder on $[0,\pi]\times[-\pi,\pi]$) combined with the exact fermionic operator bound $0 \le N/|\Lambda_L| \le 2$ extending $\mu \in [3.90, 4.100690]$, yielding unconditional phase-separation-proof ceilings across all $\mu_0 \in [-0.388162, +4.100690]$: self-contained **$A_{0,0}(7/8) \le 0.520379$** ($9.2\%$ below density-only) and **$A_{0,\pi}^{\mathrm{site}}(7/8) \le 0.401902$** ($10.7\%$ below density-only) at $e_{\mathrm{UB}}(7/8) = -0.658714$; bracket-safe **$A_{0,0}(7/8) \le 0.501204$** and **$A_{0,\pi}^{\mathrm{site}}(7/8) \le 0.382727$** at literature reference $e = -0.745$.
+   - Continuous-Brillouin-zone 60-dps `flint.arb` 2nd-order 4-corner Taylor quadtree certificates (`certify_sos_v3.py`, full $[H - \mu N - h X_L^{(q)}, B_\ell]$ stationarity commutators, certified spectral norm $\|G_r\|_2$ and interval cosine remainder on $[0,\pi]\times[-\pi,\pi]$) directly enclosing $[-0.39, +4.11] \supset [-0.388162, +4.100690]$ at fixed $h = 6.0$ for $(0,0)$ and $h = 4.5$ for $(0,\pi)$ site-centered, yielding unconditional phase-separation-proof ceilings: self-contained **$A_{0,0}(7/8) \le 0.533789$** ($6.9\%$ below density-only) and **$A_{0,\pi}^{\mathrm{site}}(7/8) \le 0.444380$** ($1.3\%$ below density-only) at $e_{\mathrm{UB}}(7/8) = -0.658714$; bracket-safe **$A_{0,0}(7/8) \le 0.519408$** ($9.4\%$ below) and **$A_{0,\pi}^{\mathrm{site}}(7/8) \le 0.425206$** ($5.5\%$ below) at literature reference $e = -0.745$.
 3. **High-precision exact cluster suite (Theorem 3):**
    - $4\times 4$ periodic torus ground state `vec_4x4_A1m.bin`: $E_0 = -12.098486705370325$, full-space residual `1.0617e-11` ($\sim 30{,}000\times$ tighter than `#7185`'s `3.14e-7`), matching `#7185` $G - F$ to $10^{-8}$.
    - Complete 16-momentum spectrum of the $4\times 4$ periodic torus (34 symmetry sectors), resolving the global first excited state `Tpxm` ($E_0 = -11.985566378062$, gap $\Delta = 0.112920327312$) and the lowest odd-spin triplet candidate `Thhmp` ($E_0 = -11.905618629948$, residual `6.03e-5`, $667\times$ tighter than `#7185`'s `0.0403`).
@@ -27,7 +27,7 @@ python3 -B verify.py --tamper
 - Single-threaded deterministic replay (`OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1`).
 - Requires Python $\ge 3.10$, `g++` (OpenMP), `numpy`, `scipy`, `python-flint`.
 - Two consecutive runs and a fresh remote clean-clone replay are verified byte-identical to `check_output.txt`.
-- `--tamper` tests 19 independent adversarial corruptions (including dropped spin-flip fermion sign, reversed `rdm_v_bot` site order, and violated Néel HF gap) and confirms all 19/19 are rejected.
+- `--tamper` tests 20 independent adversarial corruptions (including dropped spin-flip fermion sign, reversed `rdm_v_bot` site order, violated Néel HF gap, and omitted $-h X_L$ term in SOS stationarity commutators) and confirms all 20/20 are rejected.
 
 ## Scope & Caveats
 
@@ -40,7 +40,7 @@ python3 -B verify.py --tamper
 
 - `proof.md`: complete mathematical proofs, tables, and primary literature citations.
 - `log.md`: chronological record of bugs caught, false leads rejected, and algorithmic upgrades.
-- `verify.sh`, `verify.py`: standalone verifier and 19-test tamper suite.
+- `verify.sh`, `verify.py`: standalone verifier and 20-test tamper suite.
 - `src/`: C++ and Python source code (ED, Anderson Weyl verifier, MPS/seam verifier, 60-dps Arb SOS v3 verifier, SOS solver).
 - `data/`: certified MPS `.npz` states, 60-dps Arb SOS JSON certificates, $4\times 4$ exact ground-state vector, all ED sector JSONs, and Bloch UHF baseline.
 - `trace/events.jsonl`: redacted research trajectory.

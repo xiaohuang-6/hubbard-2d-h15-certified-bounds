@@ -323,14 +323,16 @@ def verify_sos_cert(cert, dps=60):
                         fac = -(gab * arb(2))
                     sym_add_scaled_arb(lhs, prod, fac, q_ch)
 
-    # 3. Stationarity commutators [H - mu N, B_j]
+    # 3. Stationarity commutators [H - mu N - h X_L, B_j]
     sy = arb(-1) if q_ch == "0pi_site" else arb(1)
+    c0_x = (-h_a / (arb(2) * arb(2).sqrt())) if h_a != 0 else arb(0)
+    x_dirs = [(1, 0, 1), (-1, 0, 1), (0, 1, -1), (0, -1, -1)] if q_ch == "00" else [(1, 0, 1), (-1, 0, 1)]
     for b_ser, al_s in zip(cert.get("comm_ops", []), cert.get("alphas", [])):
         al = parse_arb(al_s)
         if al == 0: continue
         B = decode_op(b_ser)
         supp = set((x, y) for t in B for (_, x, y, _) in t)
-        h_terms = []; added = set()
+        h_terms = []; added = set(); added_x = set()
         for (x, y) in supp:
             h_terms.append((U_a, canon_monomial_exact(((1,x,y,0),(0,x,y,0),(1,x,y,1),(0,x,y,1)))))
             for s in (0, 1):
@@ -344,6 +346,16 @@ def verify_sos_cert(cert, dps=60):
                 for s, amp in ((0, au), (1, ad)):
                     h_terms.append((amp, canon_monomial_exact(((1,x,y,s),(0,x2,y2,s)))))
                     h_terms.append((amp, canon_monomial_exact(((1,x2,y2,s),(0,x,y,s)))))
+            if h_a != 0:
+                for (dx, dy, eta) in x_dirs:
+                    x2, y2 = x + dx, y + dy
+                    bk_x = tuple(sorted([(x,y),(x2,y2)]))
+                    if bk_x in added_x: continue
+                    added_x.add(bk_x)
+                    amp_x = c0_x * eta
+                    for op, sgn in [(((0,x,y,0),(0,x2,y2,1)), 1), (((0,x,y,1),(0,x2,y2,0)), -1),
+                                    (((1,x2,y2,1),(1,x,y,0)), 1), (((1,x2,y2,0),(1,x,y,1)), -1)]:
+                        h_terms.append((amp_x * sgn, canon_monomial_exact(op)))
         comm = {}
         for amp, ht in h_terms:
             ht_a = {t: amp * v for t, v in ht.items()}

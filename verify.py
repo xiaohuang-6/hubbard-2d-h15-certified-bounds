@@ -1,4 +1,4 @@
-"""Standalone verifier and 19-test tamper suite for PC-4354 block H15."""
+"""Standalone verifier and 20-test tamper suite for PC-4354 block H15."""
 import csv
 import hashlib
 import json
@@ -23,14 +23,14 @@ from verify_eub_mps import verify_eub_mps, exact_8site_seam_regression_test
 
 SOS_FILES_00 = [
     "final_sos_00_eLB.json",
-    "final_sos_00_mu-0.39_h4.5_cross.json",
-    "final_sos_00_mu2.5_h4.5_cross.json",
-    "final_sos_00_mu3.9_h4.5_cross.json",
+    "rev2_sos_00_mu-0.39_h6_cross.json",
+    "rev2_sos_00_mu2.5_h6_cross.json",
+    "rev2_sos_00_mu4.11_h6_cross.json",
 ]
 SOS_FILES_0PI = [
-    "final_sos_0pi_mu-0.39_h4.5_cross.json",
-    "final_sos_0pi_mu2.5_h4.5_cross.json",
-    "final_sos_0pi_mu3.9_h4.5_cross.json",
+    "rev2_sos_0pi_mu-0.39_h4.5_cross.json",
+    "rev2_sos_0pi_mu2.5_h4.5_cross.json",
+    "rev2_sos_0pi_mu4.11_h4.5_cross.json",
 ]
 EUB_FILES = {
     "0.500": "eub_n=1_2_6x4.npz",
@@ -294,26 +294,23 @@ def verify_sos_suite(base, mu_min, mu_max, e_ub_self, e_ref=-0.745):
     def envelope_bound(entries, h_fixed, e_val):
         pts = sorted((mu, c_lo) for (mu, h, c_lo, _, _) in entries.values() if abs(h - h_fixed) < 1e-12)
         assert len(pts) >= 2
-        assert pts[0][0] <= mu_min + 1e-12, (
-            f"SOS left endpoint {pts[0][0]} does not cover mu_min={mu_min}"
+        assert pts[0][0] <= mu_min + 1e-12 and pts[-1][0] >= mu_max - 1e-12, (
+            f"SOS endpoints [{pts[0][0]}, {pts[-1][0]}] do not cover [{mu_min}, {mu_max}]"
         )
-        # By concavity of c(mu, h) in mu, the secant lower bound holds on [pts[0], pts[-1]].
-        # For mu > pts[-1], the exact fermionic density bound 0 <= N/|Lambda| <= 2 gives
-        #   c(mu, h) >= c(pts[-1], h) - 2*(mu - pts[-1]),
-        # which is affine and therefore also attains its max at the endpoint mu_max.
-        ext_pts = list(pts)
-        if mu_max > pts[-1][0]:
-            mu_k, c_k = pts[-1]
-            ext_pts.append((mu_max, c_k - 2.0 * (mu_max - mu_k)))
-        return max((e_val - 0.875 * mu - c_lo) / h_fixed for (mu, c_lo) in ext_pts)
+        # Both endpoints are directly certified in 60-dps flint.arb at fixed h_fixed.
+        # By concavity of c(mu, h_fixed) in mu, the secant lower bound holds on [pts[0], pts[-1]],
+        # so the max of (e_val - 0.875*mu - L(mu))/h_fixed is attained at the certified vertices pts[i].
+        return max((e_val - 0.875 * mu - c_lo) / h_fixed for (mu, c_lo) in pts)
 
-    a00_self = envelope_bound(res_00, 4.5, e_ub_self)
+    a00_self = envelope_bound(res_00, 6.0, e_ub_self)
     a0p_self = envelope_bound(res_0pi, 4.5, e_ub_self)
-    a00_ref_env = envelope_bound(res_00, 4.5, e_ref)
+    a00_ref_env = envelope_bound(res_00, 6.0, e_ref)
     a0p_ref_env = envelope_bound(res_0pi, 4.5, e_ref)
     return {
         "sos_00": res_00,
         "sos_0pi": res_0pi,
+        "h_00": 6.0,
+        "h_0pi": 4.5,
         "A00_uncond_self": a00_self,
         "A0pi_uncond_self": a0p_self,
         "A00_uncond_ref_0p745": a00_ref_env,
@@ -321,7 +318,7 @@ def verify_sos_suite(base, mu_min, mu_max, e_ub_self, e_ref=-0.745):
     }
 
 def run_tamper_suite():
-    print("Running 19 adversarial tamper tests...", flush=True)
+    print("Running 20 adversarial tamper tests...", flush=True)
     # Compile ED binary once in temp dir for speed
     tmp_bin_dir = tempfile.TemporaryDirectory()
     bin_path = os.path.join(tmp_bin_dir.name, "ed_cert_4x4_sym")
@@ -474,13 +471,34 @@ def run_tamper_suite():
         # Violate Neel HF band-gap condition Delta > 4*|tp| = 0.8
         certify_neel_hf_arb(delta_s="0.5", M=64, dps=60)
 
+    def t20(td):
+        # Strip the -h X_loc pairing term from stationarity commutators in copied certify_sos_v3.py
+        # (reintroducing the rev-1 bug [H - mu N, B]) and confirm verification rejects with huge eps_id!
+        cp_v3 = os.path.join(td, "src", "certify_sos_v3.py")
+        txt = open(cp_v3).read()
+        target = '            if h_a != 0:\n                for (dx, dy, eta) in x_dirs:'
+        assert target in txt, "Target -h X_loc block not found!"
+        open(cp_v3, "w").write(txt.replace(target, '            if False:\n                for (dx, dy, eta) in x_dirs:'))
+        cert_p = os.path.join(td, "data", SOS_FILES_00[1])
+        code = (
+            f"import json, sys; sys.path.insert(0, {os.path.join(td, 'src')!r}); "
+            f"from certify_sos_v3 import verify_sos_cert_v3; "
+            f"v = verify_sos_cert_v3(json.load(open({cert_p!r})), dps=60, find_tight=False); "
+            f"assert v['ok'] and v['eps_id'] < 1e-3, f'REJECTED ok={{v[\"ok\"]}} eps_id={{v[\"eps_id\"]:.4f}}'"
+        )
+        proc = subprocess.run([sys.executable, "-B", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        assert proc.returncode != 0 and "REJECTED ok=False" in proc.stderr, (
+            f"Expected rev-1 missing -hX rejection, got rc={proc.returncode} err={proc.stderr}"
+        )
+        raise subprocess.CalledProcessError(proc.returncode, cp_v3)
+
     tests = [
         ("manifest_sha256", t1), ("vec_4x4_bitflip", t2), ("sym_4x4_gap", t3), ("meas_4x4_corr", t4),
         ("anderson_tin_sum", t5), ("anderson_c_lb", t6), ("eub_mps_tensor", t7), ("eub_mps_qn", t8),
         ("eub_gate_theta", t9), ("sos_00_c_claimed", t10), ("sos_00_local_M", t11), ("sos_00_bz_G0", t12),
         ("sos_00_quadtree_gap", t13), ("sos_00_quadtree_overlap", t14), ("sos_0pi_alpha", t15),
         ("mu_bracket_order", t16), ("seam_sf_fermion_sign", t17), ("seam_vbot_site_order", t18),
-        ("neel_hf_gap", t19),
+        ("neel_hf_gap", t19), ("sos_comm_missing_hX", t20),
     ]
     rejected = 0
     for name, fn in tests:
@@ -551,7 +569,9 @@ def main():
         "res0_4x4_A1m": float(f"{ed['res0_4x4_A1m']:.2e}"),
         "seam_8site_cases": seam_ed["cases"],
         "seam_8site_max_err": float(f"{seam_ed['max_err']:.2e}"),
-        "sos_ext_mu_above": 3.9,
+        "sos_full_comm_hX": True,
+        "sos_h_00": sos["h_00"],
+        "sos_h_0pi": sos["h_0pi"],
     }
     print(f"MANIFEST_OK files={n_files}")
     print("PIPI_IDENTITY_EXACT_ZERO: OK")

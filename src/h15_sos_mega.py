@@ -321,13 +321,15 @@ def solve_mega_sos(q_channel="00", cluster="2x2", mu=1.5, h_pair=0.0, tp=-0.2, U
                 for k, v in sp_d.items():
                     eq_map.setdefault(k, {})[vid] = eq_map.get(k, {}).get(vid, 0.0) + v
 
-    # Rich commutators (drop linearly dependent / zero commutators automatically? Keep all non-empty!)
+    # Rich commutators with FULL K = H - mu N - h X_L (exact on ground states of K!)
     sy = -1.0 if q_channel == "0pi_site" else 1.0
+    c0_x = (-h_pair / (2.0 * math.sqrt(2.0))) if abs(h_pair) > 0 else 0.0
+    x_dirs = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, -1.0), (0, -1, -1.0)] if q_channel == "00" else [(1, 0, 1.0), (-1, 0, 1.0)]
     B_cands = make_rich_comm_ops(q_channel, max_hop_d2=max_hop_d2, include_2body=include_2body_comm)
     kept_Bs = []; alpha_vids = []; seen_comm = set()
     for B in B_cands:
         supp = set((x, y) for t in B for (_, x, y, _) in t)
-        h_terms = []; added = set()
+        h_terms = []; added = set(); added_x = set()
         for (x, y) in supp:
             h_terms.append((U, canon_insert(((1,x,y,0),(0,x,y,0),(1,x,y,1),(0,x,y,1)))))
             for s in (0, 1): h_terms.append((-mu, canon_insert(((1,x,y,s),(0,x,y,s)))))
@@ -340,6 +342,16 @@ def solve_mega_sos(q_channel="00", cluster="2x2", mu=1.5, h_pair=0.0, tp=-0.2, U
                 for s, amp in ((0, au), (1, ad)):
                     h_terms.append((amp, canon_insert(((1,x,y,s),(0,x2,y2,s)))))
                     h_terms.append((amp, canon_insert(((1,x2,y2,s),(0,x,y,s)))))
+            if abs(h_pair) > 0:
+                for (dx, dy, eta) in x_dirs:
+                    x2, y2 = x + dx, y + dy
+                    bk_x = tuple(sorted([(x,y),(x2,y2)]))
+                    if bk_x in added_x: continue
+                    added_x.add(bk_x)
+                    amp_x = c0_x * eta
+                    for op, sgn in [(((0,x,y,0),(0,x2,y2,1)), 1.0), (((0,x,y,1),(0,x2,y2,0)), -1.0),
+                                    (((1,x2,y2,1),(1,x,y,0)), 1.0), (((1,x2,y2,0),(1,x,y,1)), -1.0)]:
+                        h_terms.append((amp_x * sgn, canon_insert(op)))
         comm = {}
         for amp, ht in h_terms:
             for t, c in mul_poly(ht, B).items(): comm[t] = comm.get(t, 0.0) + amp * c
