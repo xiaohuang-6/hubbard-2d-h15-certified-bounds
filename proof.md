@@ -22,9 +22,10 @@ where $(i,j) = (x, x+e_1)$, $(k,l) = (y, y+e_2)$, and $\rho_\sigma(a,b) = \langl
 
 **Theorem 1.** *At $(t, t', U) = (1, -0.2, 8)$ and $T = 0$, the thermodynamic ground-state energy density $e_{\mathrm{gs}}(n)$ of the 2D Hubbard model on $\mathbb{Z}^2$ satisfies:*
 1. *(Weyl-certified lower bound)* $e_{\mathrm{gs}}(7/8) \ge -0.978433239679$.
-2. *(MPS + disjoint seam-gate upper bounds)* $e_{\mathrm{gs}}(n) \le e_{\mathrm{UB}}(n)$ with certified values at $n \in \{1/2, 3/4, 7/8, 1\}$ strictly below the exact infinite-lattice Bloch unrestricted Hartree–Fock (UHF) baseline at every filling.
-3. *(Self-contained chemical-potential bracket)* Every subgradient $\mu_0 \in \partial e_{\mathrm{gs}}(7/8)$ lies unconditionally in $[\mu_{\min}, \mu_{\max}]$, where
-   $$\mu_{\min} = \frac{e_{\mathrm{LB}}(7/8) - e_{\mathrm{UB}}(1/2)}{3/8}, \qquad \mu_{\max} = \frac{e_{\mathrm{UB}}(1) - e_{\mathrm{LB}}(7/8)}{1/8}.$$
+2. *(MPS + disjoint seam-gate upper bounds & certified $n=1$ $2\times 2$ Néel HF)* $e_{\mathrm{gs}}(n) \le e_{\mathrm{UB}}(n)$ with verified open-strip MPS + disjoint vertical seam-gate bounds at $n \in \{1/2, 3/4, 7/8, 1\}$ (strictly beating infinite-lattice Bloch UHF at $n = 1/2, 3/4, 7/8$; at $n = 1$, the saved $6\times 4$ MPS+seam state gives $-0.455876$, which is $+0.0100$ above Bloch UHF) plus a 60-dps `flint.arb`-certified infinite-lattice $2\times 2$ Néel Hartree–Fock bound $e_{\mathrm{gs}}(1) \le -0.4658469831$ (agreeing with Bloch UHF $-0.465878$).
+3. *(Self-contained chemical-potential bracket)* Every subgradient $\mu_0 \in \partial e_{\mathrm{gs}}(7/8)$ lies unconditionally in $[\mu_{\min}, \mu_{\max}] \subseteq [-0.388162,\; +4.100690]$, where
+   $$\mu_{\min} = \frac{e_{\mathrm{LB}}(7/8) - e_{\mathrm{UB}}(1/2)}{3/8}, \qquad \mu_{\max} = \frac{e_{\mathrm{UB}}(1) - e_{\mathrm{LB}}(7/8)}{1/8},$$
+   using the MPS+seam bound at $n = 1/2$ and the `flint.arb`-certified $2\times 2$ Néel HF bound at $n = 1$.
 
 ### Proof of Part 1 (Weighted $3\times 3$ Anderson Decomposition + Complete $D_4 \times \mathbb{Z}_2$ Weyl Certification)
 
@@ -51,26 +52,29 @@ $$c_{\mathrm{grand}} \ge -1.838120739679, \qquad e_{\mathrm{gs}}(7/8) \ge -0.978
 
 *Only the Weyl-certified $3\times 3$ bound ($-0.978433$) enters Theorem 1 and all subsequent certified bounds; the $4\times 3$ Lanczos value is reported strictly as non-certified context.*
 
-### Proof of Part 2 (Open $L_x \times 4$ Strip MPS + Strictly Disjoint 2-Site Vertical Seam Gates)
+### Proof of Part 2 (Open $L_x \times 4$ Strip MPS + Strictly Disjoint 2-Site Vertical Seam Gates & Certified $n=1$ $2\times 2$ Néel HF)
 
-Tile $\mathbb{Z}^2$ periodically with identical copies of a normalized open $L_x \times 4$ strip MPS $|\psi\rangle$ (with exact $U(1)_\uparrow \times U(1)_\downarrow$ conservation and zero pinning field `edge_h = 0`), optionally spin-flipped on alternating vertical strip rows (`spin_flip_alt`). Along every vertical seam connecting $y = L_y - 1$ of strip $s$ to $y = 0$ of strip $s+1$, apply identical orthogonal 2-site gates $U_y = \exp(\sum_k \theta_k K_k) \in SO(16)$ (conserving $n_\uparrow, n_\downarrow$ and fermion parity) to every pair $((x, L_y-1)_s, (x, 0)_{s+1})$. Because the gates act on pairwise disjoint 2-site pairs, the transformed state $|\Psi\rangle = (\bigotimes U_y)|\psi\rangle^{\otimes\infty}$ is exactly normalized, retains exact average filling $n = (n_\uparrow + n_\downarrow)/(L_x L_y)$, and has exact energy per site computable solely from the strip's bare MPO energy and 1-site/2-site boundary RDMs.
+Tile $\mathbb{Z}^2$ periodically with identical copies of a normalized open $L_x \times 4$ strip MPS $|\psi\rangle$ (with exact $U(1)_\uparrow \times U(1)_\downarrow$ conservation and zero pinning field `edge_h = 0`), optionally spin-flipped by the exact fermionic unitary $S$ ($c^\dagger_\uparrow \leftrightarrow c^\dagger_\downarrow$, $S|0\rangle=|0\rangle$, $S|\uparrow\rangle=|\downarrow\rangle$, $S|\downarrow\rangle=|\uparrow\rangle$, $S|\uparrow\downarrow\rangle = -|\uparrow\downarrow\rangle$) on alternating vertical strip rows (`spin_flip_alt`). Along every even vertical seam $(2k, 2k+1)$ connecting $y = L_y - 1$ of strip $2k$ (unflipped) to $y = 0$ of strip $2k+1$ (spin-flipped), apply the orthogonal 2-site gate $U_y = \exp(\sum_k \theta_k K_k) \in SO(16)$ (conserving $n_\uparrow, n_\downarrow$ and fermion parity) to every pair $((x, L_y-1)_{2k}, (x, 0)_{2k+1})$; along every odd seam $(2k+1, 2k+2)$, apply the spin-flipped gate $S^{\otimes 2} U_y S^{\otimes 2}$. By spin-flip invariance of $H$, every even and odd seam has identical energy (explicitly asserted to $< 10^{-12}$ in `src/verify_eub_mps.py`). Because all seam gates act on pairwise disjoint 2-site pairs, $|\Psi\rangle$ is exactly normalized, retains exact average filling $n = (n_\uparrow + n_\downarrow)/(L_x L_y)$, and has exact energy per site computable solely from the strip's bare MPO energy and 1-site/2-site boundary RDMs.
 
-The factorized fermionic SVD gate formula is validated against brute-force $256\times 256$ matrix exponentiation on a 4-site system (`diff = 5.55e-16`). Independently, `src/verify_eub_mps.py` checks $|\langle\psi|\psi\rangle - 1| < 10^{-8}$, exact $U(1)_\uparrow\times U(1)_\downarrow$ quantum-number conservation on every sparse block tensor, exact MPO bare energy, `||U_y^T U_y - I||_F < 10^{-12}`, `det(U_y) = +1`, and the seam energy delta $\delta_y$.
+**Revision-1 bugfixes and exact 8-site ED regression test:** Two bugs identified in review of the initial seam-energy evaluator (`src/seam_gates_h15.py` and `src/verify_eub_mps.py`) were fixed: (i) `rdm_to_spin_flip` previously omitted the fermion sign $-1$ on the doubly occupied basis state $|\uparrow\downarrow\rangle = c^\dagger_\uparrow c^\dagger_\downarrow|0\rangle$ (fixed to $S_1 \rho S_1^T$ and $(S_1\otimes S_1)\rho(S_1\otimes S_1)^T$); and (ii) `rdm_v_bot` passed sites `(x, 0), (x, 1)` instead of interior site first `(x, 1), (x, 0)` as required by `ie_b`. Re-evaluating the saved revision-0 states at the *old* gate angles gives $-0.830296$, $-0.760780$, $-0.652562$, and $-0.050124$ (averaging the two seam orientations) at $n = 1/2, 3/4, 7/8, 1$, confirming the review finding. Re-optimizing `theta_y` on the same saved MPS tensors with the corrected evaluator yields the strictly verified bounds below (all symmetric superexchange-like angles with `gate_orth_err < 1e-12`). Both `eval_seam_from_mps` and `seam_gates_h15.build_seam_energy_evaluator` are now verified directly inside `verify.sh` by an **exact 8-site ($2\times 2 + 2\times 2 \to$ open $2\times 4$) ED regression test** across 6 cases covering `sf=0/1`, balanced `(2,2)` and imbalanced `(3,1),(3,2),(2,1)` sectors, both snake orderings (exercising both `sw=False/True`), and odd-seam equivalence `S2 @ Ug @ S2` (`max_err = 6.22e-15`).
 
-| Filling $n$ | Strip ($L_x\times L_y$, $n_\uparrow, n_\downarrow$) | `sf` | Bare $E/(L_x L_y)$ | Seam $\delta_y$ | **Certified $e_{\mathrm{UB}}(n)$** | Bloch UHF $e_{\mathrm{UB}}$ | Gain vs. UHF |
+| Filling $n$ | State / Strip ($L_x\times L_y$, $n_\uparrow, n_\downarrow$) | `sf` | Bare $E/(L_x L_y)$ | Seam $\delta_y$ | **Certified $e_{\mathrm{UB}}(n)$** | Bloch UHF $e_{\mathrm{UB}}$ | Diff vs. UHF |
 | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
-| $1/2$ | $6\times 4$ $(6,6)$, $m=200$ | 1 | $-0.829966$ | $-0.003719$ | **$-0.833686$** | $-0.783033$ | $0.0507$ |
-| $3/4$ | $4\times 4$ $(6,6)$, $m=200$ | 1 | $-0.756657$ | $-0.013606$ | **$-0.770263$** | $-0.666807$ | $0.1035$ |
-| $7/8$ | $8\times 4$ $(14,14)$, $m=320$ | 1 | $-0.645677$ | $-0.018008$ | **$-0.663685$** | $-0.534022$ | $0.1297$ |
-| $1$ | $6\times 4$ $(12,12)$, $m=200$ | 1 | $-0.437178$ | $-0.059409$ | **$-0.496588$** | $-0.465878$ | $0.0307$ |
+| $1/2$ | $6\times 4$ $(6,6)$, $m=200$ | 1 | $-0.829966$ | $-0.002906$ | **$-0.832872$** | $-0.783033$ | $-0.0498$ |
+| $3/4$ | $4\times 4$ $(6,6)$, $m=200$ | 1 | $-0.756657$ | $-0.010257$ | **$-0.766915$** | $-0.666807$ | $-0.1001$ |
+| $7/8$ | $8\times 4$ $(14,14)$, $m=320$ | 1 | $-0.645677$ | $-0.013037$ | **$-0.658714$** | $-0.534022$ | $-0.1247$ |
+| $1$ | $6\times 4$ $(12,12)$, $m=200$ | 1 | $-0.437178$ | $-0.018698$ | $-0.455876$ | $-0.465878$ | $+0.0100$ (above UHF) |
+| $1$ | **Infinite-lattice $2\times 2$ Néel HF ($\Delta = 3.57117$)** | — | — | — | **$-0.465847$** | $-0.465878$ | $+0.00003$ (rigorous `arb` box) |
 
-*(Earlier $4\times 4$ states at $n=1/2$: $-0.813462$, $n=7/8$: $-0.636221$, $8\times 4$ $m=200/240$: $-0.642573 / -0.657624$, and $n=1$: $-0.479883$ are superseded by the strictly tighter verified `.npz` archives packaged in `data/`.)*
+At $n = 1$, the saved open $6\times 4$ MPS+seam state does **not** beat infinite-lattice Bloch UHF (it lies $+0.0100$ above UHF because open $x$-boundaries and a shallow 2-site vertical gate leave boundary energy penalties in the Mott insulator). For the exact certified upper bound at $n = 1$, we therefore use the infinite-lattice ground state $|\Phi_\Delta\rangle$ of the 2-sublattice Néel mean-field Hamiltonian $H_{\mathrm{MF}} = H_{\mathrm{kin}} - \Delta \sum_i (-1)^{x_i+y_i}(n_{i\uparrow} - n_{i\downarrow})$ at $\Delta = 3.57117$. Because $\Delta > 4|t'| = 0.8$, the lower band $E_-(k) = -4t'\cos k_x\cos k_y - \sqrt{\epsilon_k^2 + \Delta^2}$ ($\epsilon_k = -2t(\cos k_x+\cos k_y)$) is separated from $E_+(k)$ by a strict band gap $\ge 2(\Delta - 0.8) = 5.5423 > 0$, so filling $E_-(k)$ produces a unique Slater determinant at exact filling $n = 1$ on $\mathbb{Z}^2$. By Wick's theorem and $\int_{[-\pi,\pi]^2}(-4t'\cos k_x\cos k_y)\,d^2k = 0$, its exact energy density is
+$$e_{\mathrm{Neel}}(\Delta) = -\langle \sqrt{\epsilon_k^2 + \Delta^2}\rangle + \Delta m(\Delta) + \frac{U}{4}\bigl(1 - m(\Delta)^2\bigr), \qquad m(\Delta) = \left\langle \frac{\Delta}{\sqrt{\epsilon_k^2 + \Delta^2}}\right\rangle,$$
+where $\langle\cdot\rangle = \pi^{-2}\int_{[0,\pi]^2}(\cdot)\,d^2k$. Evaluating both integrals via a symmetric $512\times 512$ midpoint sum in 60-dps `flint.arb` with rigorous global 2nd-order Taylor error enclosures (`verify.py:certify_neel_hf_arb`, validated against exact $6\times 6$ real-space Slater determinants to `5.55e-17` and `acb.integral` `-0.465877964782`) certifies **$e_{\mathrm{gs}}(1) \le -0.4658469831$**.
 
 ### Proof of Part 3 (Self-Contained Chemical-Potential Bracket)
 
 Because $e_{\mathrm{gs}}(n)$ is convex on $[0, 2]$ (by block-averaging trial states on large boxes with negligible boundary energy), any subgradient $\mu_0 \in \partial e_{\mathrm{gs}}(7/8)$ satisfies $e_{\mathrm{gs}}(n') \ge e_{\mathrm{gs}}(7/8) + \mu_0(n' - 7/8)$ for all $n' \in [0, 2]$. Substituting $n' = 1/2$ and $n' = 1$ gives
 $$\mu_0 \ge \frac{e_{\mathrm{gs}}(7/8) - e_{\mathrm{gs}}(1/2)}{3/8} \ge \frac{e_{\mathrm{LB}}(7/8) - e_{\mathrm{UB}}(1/2)}{3/8}, \qquad \mu_0 \le \frac{e_{\mathrm{gs}}(1) - e_{\mathrm{gs}}(7/8)}{1/8} \le \frac{e_{\mathrm{UB}}(1) - e_{\mathrm{LB}}(7/8)}{1/8}.$$
-From $e_{\mathrm{LB}}(7/8) \ge -0.978433239679$, $e_{\mathrm{UB}}(1/2) \le -0.833685778057$, and $e_{\mathrm{UB}}(1) \le -0.496587810033$, this yields $[\mu_{\min}, \mu_{\max}] \subseteq [-0.38599323,\; +3.85476344]$, strictly contained in $[-0.39,\; +3.90]$. $\square$
+From $e_{\mathrm{LB}}(7/8) \ge -0.978433239679$, corrected $e_{\mathrm{UB}}(1/2) \le -0.8328723795$, and `flint.arb`-certified $2\times 2$ Néel HF $e_{\mathrm{UB}}(1) \le -0.4658469831$, this yields $[\mu_{\min}, \mu_{\max}] \subseteq [-0.38816229,\; +4.10069005]$ (note $\mu_{\min} > -0.39$, while $\mu_{\max}$ lies $0.2007$ above $+3.90$). $\square$
 
 ---
 
@@ -82,9 +86,9 @@ From $e_{\mathrm{LB}}(7/8) \ge -0.978433239679$, $e_{\mathrm{UB}}(1/2) \le -0.83
    so $P_L(\pi,\pi) \equiv 0$ identically and $A_{\pi,\pi} = 0$.
 2. *(Exact density-only ceilings)* For all states on $\mathbb{Z}^2$ (independent of $t, t', U, n$),
    $$A_{0,0} \le \frac{4\sqrt{2}}{\pi^2} \approx 0.5731591683, \qquad A_{0,\pi}^{\mathrm{site}} \le \frac{\sqrt{2}}{\pi} \approx 0.4501581581.$$
-3. *(Unconditional, phase-separation-proof 60-dps `flint.arb` primal SOS ceilings)* For any $\mu_0 \in \partial e_{\mathrm{gs}}(7/8)$ and $h > 0$, define $c(\mu, h) = \inf_{\rho} \lim_{L\to\infty} |\Lambda_L|^{-1}\operatorname{Tr}[\rho(H - \mu N - h X_L^{(q)})]$ with $X_L^{(q)} = \bar\Delta_L^{(q)} + (\bar\Delta_L^{(q)})^\dagger$. Then
-   $$A_q(7/8) \le \frac{e_{\mathrm{gs}}(7/8) - \frac{7}{8}\mu_0 - c(\mu_0, h)}{h} \le \max_{i} \frac{e_{\mathrm{UB}}(7/8) - \frac{7}{8}\mu_i - c_{\mathrm{cert}}(\mu_i, h)}{h},$$
-   whenever $\{\mu_i\}$ encloses $[\mu_{\min}, \mu_{\max}]$ and $c_{\mathrm{cert}}(\mu_i, h) \le c(\mu_i, h)$ are 60-dps `flint.arb`-certified primal SOS lower bounds at fixed $h$.
+3. *(Unconditional, phase-separation-proof 60-dps `flint.arb` primal SOS ceilings)* For any $\mu_0 \in \partial e_{\mathrm{gs}}(7/8)$ and $h > 0$, define $c(\mu, h) = \inf_{\rho} \lim_{L\to\infty} |\Lambda_L|^{-1}\operatorname{Tr}[\rho(H - \mu N - h X_L^{(q)})]$ with $X_L^{(q)} = \bar\Delta_L^{(q)} + (\bar\Delta_L^{(q)})^\dagger$. Over the certified vertices $\mu_0 < \dots < \mu_k$, concavity of $c(\mu, h)$ in $\mu$ provides affine secant lower bounds on $[\mu_0, \mu_k]$; for $\mu > \mu_k$, the exact fermionic operator bound $0 \le N \le 2|\Lambda_L| I$ implies $c(\mu, h) \ge c(\mu_k, h) - 2(\mu - \mu_k)$. Hence whenever $\mu_0 \le \mu_{\min}$,
+   $$A_q(7/8) \le \max_{\mu \in \{\mu_0,\dots,\mu_k,\mu_{\max}\}} \frac{e_{\mathrm{UB}}(7/8) - \frac{7}{8}\mu - L(\mu)}{h},$$
+   where $L(\mu_i) = c_{\mathrm{cert}}(\mu_i, h) \le c(\mu_i, h)$ are 60-dps `flint.arb`-certified primal SOS lower bounds at fixed $h$, and $L(\mu_{\max}) = c_{\mathrm{cert}}(\mu_k, h) - 2(\mu_{\max} - \mu_k)$ when $\mu_{\max} > \mu_k$.
 
 ### Proof of Parts 1 and 2
 
@@ -113,22 +117,24 @@ For the continuous-BZ Toeplitz block $G(k) = G_0 + 2\sum_{r \in R_+} \cos(k\cdot
   where $\delta_r = h(|r_x| + |r_y|)$. Because the linear part is affine in $(k_x, k_y)$, 60-dps `arb` Cholesky positivity at the 4 corners of $Q$ proves $G(k) + \varepsilon_k I \succ 0$ for **all** $k \in Q$.
 - Exact binary-tree disjointness checks and an exact integer area sum verify that the tiles partition $[0,\pi]\times[-\pi,\pi]$ with zero gaps and zero overlaps.
 
-| Certificate (`data/`) | Channel | $\mu$ | $h$ | $c_{\mathrm{raw}}$ | $\varepsilon_k$ | Penalty | Leaves | $c_{\mathrm{cert,lo}}$ | $A(e_{\mathrm{UB}}=-0.6637)$ | $A(e=-0.745)$ |
+| Certificate (`data/`) | Channel | $\mu$ | $h$ | $c_{\mathrm{raw}}$ | $\varepsilon_k$ | Penalty | Leaves | $c_{\mathrm{cert,lo}}$ | $A(e_{\mathrm{UB}}=-0.6587)$ | $A(e=-0.745)$ |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `final_sos_00_eLB.json` | $(0,0)$ | $1.50$ | $0.0$ | $-2.501411$ | $0.008$ | $0.03209$ | $8192$ | $-2.533497$ | — ($e_{\mathrm{LB}}=-1.2210$) | — |
-| `final_sos_00_mu-0.39_h4.5_cross.json` | $(0,0)$ | $-0.39$ | $4.5$ | $-2.511264$ | $0.018$ | $0.07420$ | $8252$ | $-2.585463$ | **$0.50290$** | **$0.48483$** |
-| `final_sos_00_mu2.5_h4.5_cross.json` | $(0,0)$ | $2.50$ | $4.5$ | $-4.838898$ | $0.012$ | $0.04825$ | $9785$ | $-4.887144$ | $0.45244$ | $0.43437$ |
-| `final_sos_00_mu3.9_h4.5_cross.json` | $(0,0)$ | $3.90$ | $4.5$ | $-6.137027$ | $0.012$ | $0.05012$ | $8321$ | $-6.187144$ | $0.46910$ | $0.45103$ |
-| `final_sos_0pi_mu-0.39_h4.5_cross.json` | $(0,\pi)$ site | $-0.39$ | $4.5$ | $-2.112790$ | $0.003$ | $0.01323$ | $12224$ | $-2.126021$ | **$0.40080$** | **$0.38273$** |
-| `final_sos_0pi_mu2.5_h4.5_cross.json` | $(0,\pi)$ site | $2.50$ | $4.5$ | $-3.722733$ | $0.002$ | $0.00851$ | $8273$ | $-3.731240$ | $0.19557$ | $0.17750$ |
-| `final_sos_0pi_mu3.9_h4.5_cross.json` | $(0,\pi)$ site | $3.90$ | $4.5$ | $-4.913652$ | $0.002$ | $0.00934$ | $512$ | $-4.923011$ | $0.18818$ | $0.17011$ |
+| `final_sos_00_mu-0.39_h4.5_cross.json` | $(0,0)$ | $-0.39$ | $4.5$ | $-2.511264$ | $0.018$ | $0.07420$ | $8252$ | $-2.585463$ | $0.50400$ | $0.48483$ |
+| `final_sos_00_mu2.5_h4.5_cross.json` | $(0,0)$ | $2.50$ | $4.5$ | $-4.838898$ | $0.012$ | $0.04825$ | $9785$ | $-4.887144$ | $0.45354$ | $0.43437$ |
+| `final_sos_00_mu3.9_h4.5_cross.json` | $(0,0)$ | $3.90$ | $4.5$ | $-6.137027$ | $0.012$ | $0.05012$ | $8321$ | $-6.187144$ | $0.47021$ | $0.45103$ |
+| *(exact $N/|\Lambda|\le 2$ extension from $3.90$)* | $(0,0)$ | $4.10069$ | $4.5$ | — | — | — | — | $-6.588524$ | **$0.52038$** | **$0.50120$** |
+| `final_sos_0pi_mu-0.39_h4.5_cross.json` | $(0,\pi)$ site | $-0.39$ | $4.5$ | $-2.112790$ | $0.003$ | $0.01323$ | $12224$ | $-2.126021$ | **$0.40190$** | **$0.38273$** |
+| `final_sos_0pi_mu2.5_h4.5_cross.json` | $(0,\pi)$ site | $2.50$ | $4.5$ | $-3.722733$ | $0.002$ | $0.00851$ | $8273$ | $-3.731240$ | $0.19667$ | $0.17750$ |
+| `final_sos_0pi_mu3.9_h4.5_cross.json` | $(0,\pi)$ site | $3.90$ | $4.5$ | $-4.913652$ | $0.002$ | $0.00934$ | $512$ | $-4.923011$ | $0.18929$ | $0.17011$ |
+| *(exact $N/|\Lambda|\le 2$ extension from $3.90$)* | $(0,\pi)$ site | $4.10069$ | $4.5$ | — | — | — | — | $-5.324391$ | $0.23946$ | $0.22029$ |
 
-Because $[-0.38599323, +3.85476344] \subset [-0.39, +3.90]$, concavity of $c(\mu, h)$ in $\mu$ at fixed $h = 4.5$ proves unconditionally (with **zero phase-separation assumption**):
-- **Self-contained ($e_{\mathrm{UB}}(7/8) = -0.663685$, zero literature input):**
-  - $A_{0,0}(7/8) \le \mathbf{0.50290}$ ($12.3\%$ below $4\sqrt{2}/\pi^2 = 0.573159$; equivalently $P_\infty^{(0,0)} \le 0.06323$ vs. $0.08213$, $23.0\%$ tighter).
-  - $A_{0,\pi}^{\mathrm{site}}(7/8) \le \mathbf{0.40080}$ ($11.0\%$ below $\sqrt{2}/\pi = 0.450158$; equivalently $P_\infty^{(0,\pi),\mathrm{site}} \le 0.04016$ vs. $0.05066$, $20.7\%$ tighter).
+Because $[\mu_{\min}, \mu_{\max}] \subseteq [-0.388162, +4.100690] \subseteq [-0.39, +4.100690]$, concavity of $c(\mu, h)$ on $[-0.39, 3.90]$ combined with the exact fermionic density inequality $0 \le N/|\Lambda_L| \le 2$ giving $c(\mu, 4.5) \ge c(3.90, 4.5) - 2(\mu - 3.90)$ on $[3.90, 4.100690]$ proves unconditionally (with **zero phase-separation assumption**):
+- **Self-contained ($e_{\mathrm{UB}}(7/8) = -0.658714$, zero literature input):**
+  - $A_{0,0}(7/8) \le \mathbf{0.520379}$ ($9.2\%$ below $4\sqrt{2}/\pi^2 = 0.573159$; equivalently $P_\infty^{(0,0)} \le 0.06770$ vs. $0.08213$, $17.6\%$ tighter). *(Maximum attained at $\mu_{\max} = 4.100690$ via the $N/|\Lambda|\le 2$ extension; on $[-0.39, 3.90]$ alone the maximum is $0.50400$ at $\mu = -0.39$.)*
+  - $A_{0,\pi}^{\mathrm{site}}(7/8) \le \mathbf{0.401902}$ ($10.7\%$ below $\sqrt{2}/\pi = 0.450158$; equivalently $P_\infty^{(0,\pi),\mathrm{site}} \le 0.04038$ vs. $0.05066$, $20.3\%$ tighter). *(Maximum attained at $\mu = -0.39$.)*
 - **Bracket-safe at uncertified literature reference $e = -0.745$:**
-  - $A_{0,0}(7/8) \le \mathbf{0.48483}$ ($15.4\%$ below density-only) and $A_{0,\pi}^{\mathrm{site}}(7/8) \le \mathbf{0.38273}$ ($15.0\%$ below density-only). $\square$
+  - $A_{0,0}(7/8) \le \mathbf{0.501204}$ ($12.6\%$ below density-only) and $A_{0,\pi}^{\mathrm{site}}(7/8) \le \mathbf{0.382727}$ ($15.0\%$ below density-only). $\square$
 
 ---
 

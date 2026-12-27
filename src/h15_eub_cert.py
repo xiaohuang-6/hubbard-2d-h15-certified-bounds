@@ -175,9 +175,10 @@ def compute_x_interior_seam_gain(A, grid, lx, ly, nup, ndn, t=1.0, tp=-0.2, U=8.
     """
     return 0.0
 
-def save_mps_npz(path, A, grid, lx, ly, nup, ndn, eb, g_y, th_y):
+def save_mps_npz(path, A, grid, lx, ly, nup, ndn, eb, g_y, th_y, spin_flip_alt=False):
     data = {"meta": json.dumps({"lx": lx, "ly": ly, "nup": nup, "ndn": ndn,
                                 "e_bare": eb, "g_y": g_y, "e_total": eb/(lx*ly)+g_y,
+                                "spin_flip_alt": bool(spin_flip_alt),
                                 "theta_y": th_y.tolist()})}
     for i, Ai in enumerate(A):
         keys = sorted(Ai.keys())
@@ -205,4 +206,4 @@ if __name__ == "__main__":
             gy, thy, br0, br1, sf = gy_t, thy_t, br0_t, br1_t, True
         print(f"EUB {nm:10s} {lx}x{ly} ({nu},{nd}) sf={int(sf)}: bare={eb/(lx*ly):.6f} y_seam={gy:.6f} (sf0={gy_f:.6f},sf1={gy_t:.6f}) total={eb/(lx*ly)+gy:.6f} dt={time.time()-t0:.1f}s", flush=True)
         print("  br0:", {k: round(v, 5) for k, v in br0.items()}, "br1:", {k: round(v, 5) for k, v in br1.items()}, flush=True)
-        save_mps_npz(f"eub_{nm.replace('/','_')}.npz", A, grid, lx, ly, nu, nd, eb, gy, thy)
+        save_mps_npz(f"eub_{nm.replace('/','_')}.npz", A, grid, lx, ly, nu, nd, eb, gy, thy, spin_flip_alt=sf)

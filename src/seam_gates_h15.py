@@ -227,18 +227,30 @@ def compute_2site_rdm(A, i, j, nup_tot, ndn_tot):
 
     return get_rho(False) + get_rho(True)
 
-def rdm_to_spin_flip(rho):
-    """Apply spin-flip up<->dn (swap site basis 1<->2) to a 1-site (4x4) or 2-site (16x16) RDM."""
-    perm1 = [0, 2, 1, 3]
-    if rho.shape == (4, 4):
-        return rho[np.ix_(perm1, perm1)].copy()
-    perm2 = [4 * perm1[a] + perm1[b] for a in range(4) for b in range(4)]
-    return rho[np.ix_(perm2, perm2)].copy()
+SPIN_FLIP_1 = np.array([
+    [1.0, 0.0, 0.0,  0.0],
+    [0.0, 0.0, 1.0,  0.0],
+    [0.0, 1.0, 0.0,  0.0],
+    [0.0, 0.0, 0.0, -1.0],
+], dtype=np.float64)
+SPIN_FLIP_2 = np.kron(SPIN_FLIP_1, SPIN_FLIP_1)
 
-def test_seam_gate_on_strip(A, grid, lx, ly, nup, ndn, t=1.0, tp=-0.2, U=8.0, spin_flip_alt=True):
-    """Compute exact bare seam energy (0) and optimal 2-site vertical seam gate energy gain
-    for tiling identical width-4 strips vertically (with optional spin-flip on alternate strips)!
-    Returns (delta_e_per_site, theta_opt, U_opt, breakdown_dict).
+def rdm_to_spin_flip(rho):
+    """Apply exact fermionic spin-flip unitary S (c+_up <-> c+_dn, S|up dn> = -|up dn>)
+    to a 1-site (4x4) or 2-site (16x16) RDM: rho -> S @ rho @ S.T."""
+    if rho.shape == (4, 4):
+        return SPIN_FLIP_1 @ rho @ SPIN_FLIP_1.T
+    if rho.shape == (16, 16):
+        return SPIN_FLIP_2 @ rho @ SPIN_FLIP_2.T
+    raise ValueError(f"Unexpected RDM shape for spin-flip: {rho.shape}")
+
+def build_seam_energy_evaluator(A, grid, lx, ly, nup, ndn, t=1.0, tp=-0.2, U=8.0, spin_flip_alt=True):
+    """Build exact seam-energy evaluator theta -> seam_energy (and optional breakdown).
+
+    For spin_flip_alt=True, strip s is unflipped (top row y=ly-1) and strip s+1 is
+    spin-flipped via S (bottom row y=0) with gate U_y; the adjacent odd seam (s+1, s+2)
+    carries the spin-flipped gate S2 U_y S2, which has identical energy by spin-flip
+    symmetry of H.
     """
     # Precompute 1-site RDMs on y=0 and y=ly-1 for all x
     rho1_bot = [compute_1site_rdm(A, int(grid[x, 0]), nup, ndn) for x in range(lx)]
@@ -263,11 +275,11 @@ def test_seam_gate_on_strip(A, grid, lx, ly, nup, ndn, t=1.0, tp=-0.2, U=8.0, sp
     for x in range(lx - 1):
         r, sw = get_pair_rdm_ordered(int(grid[x, 0]), int(grid[x + 1, 0]))
         rdm_h_bot.append((rdm_to_spin_flip(r) if spin_flip_alt else r, sw))
-    # (b) vertical interior-to-edge pairs (x,2)-(x,3) and (x,0)-(x,1)
+    # (b) vertical interior-to-edge pairs: (x, ly-2)-(x, ly-1) and (x, 1)-(x, 0) (interior site FIRST!)
     rdm_v_top = [get_pair_rdm_ordered(int(grid[x, ly - 2]), int(grid[x, ly - 1])) for x in range(lx)]
     rdm_v_bot = []
     for x in range(lx):
-        r, sw = get_pair_rdm_ordered(int(grid[x, 0]), int(grid[x, 1]))
+        r, sw = get_pair_rdm_ordered(int(grid[x, 1]), int(grid[x, 0]))
         rdm_v_bot.append((rdm_to_spin_flip(r) if spin_flip_alt else r, sw))
     # (c) diagonal interior-to-edge pairs: (x,2)-(x+1,3), (x+1,2)-(x,3), (x,1)-(x+1,0), (x+1,1)-(x,0)
     rdm_d1_top = [get_pair_rdm_ordered(int(grid[x, ly - 2]), int(grid[x + 1, ly - 1])) for x in range(lx - 1)]
@@ -562,6 +574,16 @@ def test_seam_gate_on_strip(A, grid, lx, ly, nup, ndn, t=1.0, tp=-0.2, U=8.0, sp
             return total, {"in": e_in, "edge": e_edge, "diag_seam": e_diag_seam, "ie": e_ie}
         return total
 
+    return seam_energy_delta, K_basis
+
+def test_seam_gate_on_strip(A, grid, lx, ly, nup, ndn, t=1.0, tp=-0.2, U=8.0, spin_flip_alt=True):
+    """Compute exact bare seam energy (0) and optimal 2-site vertical seam gate energy gain
+    for tiling identical width-4 strips vertically (with optional spin-flip on alternate strips).
+    Returns (gain_per_site, theta_opt, e0, e1, br0, br1).
+    """
+    seam_energy_delta, K_basis = build_seam_energy_evaluator(
+        A, grid, lx, ly, nup, ndn, t=t, tp=tp, U=U, spin_flip_alt=spin_flip_alt
+    )
     e0, br0 = seam_energy_delta(np.zeros(len(K_basis)), return_breakdown=True)
     res = minimize(seam_energy_delta, np.zeros(len(K_basis)), method="BFGS", options={"gtol": 1e-6, "maxiter": 60})
     e1, br1 = seam_energy_delta(res.x, return_breakdown=True)

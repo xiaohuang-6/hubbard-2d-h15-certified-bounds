@@ -1,4 +1,4 @@
-"""Standalone verifier and 16-test tamper suite for PC-4354 block H15."""
+"""Standalone verifier and 19-test tamper suite for PC-4354 block H15."""
 import csv
 import hashlib
 import json
@@ -19,7 +19,7 @@ if SRC not in sys.path:
 from cert_anderson_3x3_weyl import certify_3x3_all_sectors
 from certify_sos_fast import verify_exact_pipi_identity
 from certify_sos_v3 import verify_sos_cert_v3
-from verify_eub_mps import verify_eub_mps
+from verify_eub_mps import verify_eub_mps, exact_8site_seam_regression_test
 
 SOS_FILES_00 = [
     "final_sos_00_eLB.json",
@@ -224,6 +224,58 @@ def verify_ed_4x4(base, build_bin=None):
         "Q_L_raw": float(np.mean(q_r)),
     }
 
+def certify_neel_hf_arb(delta_s="3.57117", M=512, dps=60):
+    """Rigorous 60-dps flint.arb infinite-lattice 2x2 Neel HF upper bound at n=1.
+
+    For any Delta > 4*|tp| = 0.8, the 2-sublattice mean-field Hamiltonian
+    H_MF = H_kin - Delta sum_i (-1)^{x_i+y_i} (n_{i,up} - n_{i,dn}) has a strict band
+    gap >= 2*(Delta - 0.8) > 0, so filling the lower band yields exact filling n = 1 on Z^2.
+    By Wick's theorem and int_BZ (-4 tp cos kx cos ky) = 0, its exact energy density is
+      e_Neel(Delta) = -<sqrt(ek^2 + Delta^2)> + Delta*m + (U/4)*(1 - m^2),
+    where ek = -2*(cos kx + cos ky) and m = <Delta / sqrt(ek^2 + Delta^2)>.
+    Evaluated via a symmetric M x M midpoint Riemann sum on [0, pi]^2 with rigorous
+    global 2nd-order Taylor error enclosures.
+    """
+    ctx.dps = dps
+    d = arb(delta_s)
+    d2 = d * d
+    assert d > arb("0.8"), f"Neel HF gap condition violated: Delta={delta_s} <= 0.8"
+    inv_d = arb(1) / d
+    M_g_diag = arb(4) * inv_d + arb(2)
+    M_g_xy = arb(4) * inv_d
+    M_q_diag = arb(4) * inv_d * inv_d + inv_d
+    M_q_xy = arb(4) * inv_d * inv_d
+    h_step = arb.pi() / M
+    hx = h_step / arb(2)
+    hx2 = hx * hx
+    err_g = (hx2 / arb(6)) * (arb(2) * M_g_diag) + (hx2 / arb(4)) * M_g_xy
+    err_q = (hx2 / arb(6)) * (arb(2) * M_q_diag) + (hx2 / arb(4)) * M_q_xy
+    cos_tab = [((arb(i) + arb("0.5")) * h_step).cos() for i in range(M)]
+    sg = arb(0)
+    sq_sum = arb(0)
+    for ix in range(M):
+        cx = cos_tab[ix]
+        for iy in range(ix + 1):
+            w = 1 if ix == iy else 2
+            ek = arb(-2) * (cx + cos_tab[iy])
+            rv = (ek * ek + d2).sqrt()
+            sg += w * rv
+            sq_sum += w * (d / rv)
+    inv_m2 = arb(1) / (M * M)
+    gm = sg * inv_m2
+    mm = sq_sum * inv_m2
+    g_iv = (gm - err_g).union(gm + err_g)
+    m_iv = (mm - err_q).union(mm + err_q)
+    e_iv = -g_iv + d * m_iv + arb(2) * (arb(1) - m_iv * m_iv)
+    return {
+        "delta": delta_s,
+        "M": M,
+        "e_UB": float(e_iv.upper()),
+        "e_LB": float(e_iv.lower()),
+        "m_mid": float(m_iv.mid()),
+        "min_gap": float((arb(2) * (d - arb("0.8"))).lower()),
+    }
+
 def verify_sos_suite(base, mu_min, mu_max, e_ub_self, e_ref=-0.745):
     data = os.path.join(base, "data")
     res_00 = {}
@@ -242,17 +294,21 @@ def verify_sos_suite(base, mu_min, mu_max, e_ub_self, e_ref=-0.745):
     def envelope_bound(entries, h_fixed, e_val):
         pts = sorted((mu, c_lo) for (mu, h, c_lo, _, _) in entries.values() if abs(h - h_fixed) < 1e-12)
         assert len(pts) >= 2
-        assert pts[0][0] <= mu_min + 1e-12 and pts[-1][0] >= mu_max - 1e-12, (
-            f"SOS endpoints [{pts[0][0]}, {pts[-1][0]}] do not cover [{mu_min}, {mu_max}]"
+        assert pts[0][0] <= mu_min + 1e-12, (
+            f"SOS left endpoint {pts[0][0]} does not cover mu_min={mu_min}"
         )
-        # By concavity of c(mu, h) in mu, the max over [mu_0, mu_k] of (e - 0.875*mu - L(mu))/h
-        # is attained at the vertices pts[i].
-        return max((e_val - 0.875 * mu - c_lo) / h_fixed for (mu, c_lo) in pts)
+        # By concavity of c(mu, h) in mu, the secant lower bound holds on [pts[0], pts[-1]].
+        # For mu > pts[-1], the exact fermionic density bound 0 <= N/|Lambda| <= 2 gives
+        #   c(mu, h) >= c(pts[-1], h) - 2*(mu - pts[-1]),
+        # which is affine and therefore also attains its max at the endpoint mu_max.
+        ext_pts = list(pts)
+        if mu_max > pts[-1][0]:
+            mu_k, c_k = pts[-1]
+            ext_pts.append((mu_max, c_k - 2.0 * (mu_max - mu_k)))
+        return max((e_val - 0.875 * mu - c_lo) / h_fixed for (mu, c_lo) in ext_pts)
 
     a00_self = envelope_bound(res_00, 4.5, e_ub_self)
     a0p_self = envelope_bound(res_0pi, 4.5, e_ub_self)
-    # Single-point literature-referenced bounds (note: valid if mu_0 equals that mu;
-    # bracket-safe envelope also evaluated at e_ref!)
     a00_ref_env = envelope_bound(res_00, 4.5, e_ref)
     a0p_ref_env = envelope_bound(res_0pi, 4.5, e_ref)
     return {
@@ -265,7 +321,7 @@ def verify_sos_suite(base, mu_min, mu_max, e_ub_self, e_ref=-0.745):
     }
 
 def run_tamper_suite():
-    print("Running 16 adversarial tamper tests...", flush=True)
+    print("Running 19 adversarial tamper tests...", flush=True)
     # Compile ED binary once in temp dir for speed
     tmp_bin_dir = tempfile.TemporaryDirectory()
     bin_path = os.path.join(tmp_bin_dir.name, "ed_cert_4x4_sym")
@@ -387,11 +443,44 @@ def run_tamper_suite():
         # Verify inverted energy ordering in chemical-potential bracket is rejected
         compute_mu_bracket(-0.6, -0.8, -0.5)
 
+    def t17(td):
+        # Drop fermion sign -1 on |up dn> in SPIN_FLIP_1 and verify 8-site ED test rejects it
+        import seam_gates_h15 as sg
+        old_s1, old_s2 = sg.SPIN_FLIP_1, sg.SPIN_FLIP_2
+        try:
+            sg.SPIN_FLIP_1 = np.abs(old_s1)
+            sg.SPIN_FLIP_2 = np.kron(sg.SPIN_FLIP_1, sg.SPIN_FLIP_1)
+            exact_8site_seam_regression_test()
+        finally:
+            sg.SPIN_FLIP_1, sg.SPIN_FLIP_2 = old_s1, old_s2
+
+    def t18(td):
+        # Restore buggy rdm_v_bot order (x,0),(x,1) in copied verifier and verify 8-site ED test rejects it
+        vp = os.path.join(td, "src", "verify_eub_mps.py")
+        txt = open(vp).read()
+        old = "rdm_v_bot = [mfs(gpo(int(grid[x, 1]), int(grid[x, 0])), sf_bot) for x in range(lx)]"
+        assert old in txt, "Target rdm_v_bot line not found!"
+        open(vp, "w").write(txt.replace(old, "rdm_v_bot = [mfs(gpo(int(grid[x, 0]), int(grid[x, 1])), sf_bot) for x in range(lx)]"))
+        proc = subprocess.run(
+            [sys.executable, "-B", vp],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        assert proc.returncode != 0 and "8-site mismatch" in proc.stderr, (
+            f"Expected 8-site mismatch failure, got rc={proc.returncode} err={proc.stderr}"
+        )
+        raise subprocess.CalledProcessError(proc.returncode, vp)
+
+    def t19(td):
+        # Violate Neel HF band-gap condition Delta > 4*|tp| = 0.8
+        certify_neel_hf_arb(delta_s="0.5", M=64, dps=60)
+
     tests = [
         ("manifest_sha256", t1), ("vec_4x4_bitflip", t2), ("sym_4x4_gap", t3), ("meas_4x4_corr", t4),
         ("anderson_tin_sum", t5), ("anderson_c_lb", t6), ("eub_mps_tensor", t7), ("eub_mps_qn", t8),
         ("eub_gate_theta", t9), ("sos_00_c_claimed", t10), ("sos_00_local_M", t11), ("sos_00_bz_G0", t12),
-        ("sos_00_quadtree_gap", t13), ("sos_00_quadtree_overlap", t14), ("sos_0pi_alpha", t15), ("mu_bracket_order", t16),
+        ("sos_00_quadtree_gap", t13), ("sos_00_quadtree_overlap", t14), ("sos_0pi_alpha", t15),
+        ("mu_bracket_order", t16), ("seam_sf_fermion_sign", t17), ("seam_vbot_site_order", t18),
+        ("neel_hf_gap", t19),
     ]
     rejected = 0
     for name, fn in tests:
@@ -418,9 +507,11 @@ def main():
     a00_d, a0p_d = verify_density_ceilings_arb(dps=60)
     ed = verify_ed_4x4(ROOT)
     and_res = verify_anderson_3x3(ROOT)
+    seam_ed = exact_8site_seam_regression_test()
     eub = verify_eub_all(ROOT)
+    neel = certify_neel_hf_arb(delta_s="3.57117", M=512, dps=60)
     mu_min, mu_max = compute_mu_bracket(
-        and_res["e_LB_7_8"], eub["0.500"]["e_total_UB"], eub["1.000"]["e_total_UB"]
+        and_res["e_LB_7_8"], eub["0.500"]["e_total_UB"], neel["e_UB"]
     )
     sos = verify_sos_suite(ROOT, mu_min, mu_max, eub["0.875"]["e_total_UB"], e_ref=-0.745)
 
@@ -449,7 +540,8 @@ def main():
         "eUB_0p500": round(eub["0.500"]["e_total_UB"], 10),
         "eUB_0p750": round(eub["0.750"]["e_total_UB"], 10),
         "eUB_0p875": round(eub["0.875"]["e_total_UB"], 10),
-        "eUB_1p000": round(eub["1.000"]["e_total_UB"], 10),
+        "eUB_1p000_mps": round(eub["1.000"]["e_total_UB"], 10),
+        "eUB_1p000_neel_hf": round(neel["e_UB"], 10),
         "gap_4x4_Tpxm": round(ed["gap_Tpxm"], 10),
         "manifest_files": n_files,
         "mu_bracket_max": round(mu_max, 8),
@@ -457,12 +549,17 @@ def main():
         "pipi_identity_exact_zero": True,
         "problem": "PC-4354",
         "res0_4x4_A1m": float(f"{ed['res0_4x4_A1m']:.2e}"),
+        "seam_8site_cases": seam_ed["cases"],
+        "seam_8site_max_err": float(f"{seam_ed['max_err']:.2e}"),
+        "sos_ext_mu_above": 3.9,
     }
     print(f"MANIFEST_OK files={n_files}")
     print("PIPI_IDENTITY_EXACT_ZERO: OK")
     print(f"DENSITY_CEILINGS A00={summary['A00_dens']:.10f} A0pi_site={summary['A0pi_site_dens']:.10f}")
     print(f"ANDERSON_3X3_WEYL eLB={summary['anderson_3x3_eLB']:.10f} sectors=55 max_weyl={summary['anderson_3x3_max_weyl']:.2e}")
-    print(f"EUB_STRIP_SEAM n=1/2:{summary['eUB_0p500']:.10f} n=3/4:{summary['eUB_0p750']:.10f} n=7/8:{summary['eUB_0p875']:.10f} n=1:{summary['eUB_1p000']:.10f}")
+    print(f"SEAM_8SITE_ED_REGRESSION cases={seam_ed['cases']} max_err={summary['seam_8site_max_err']:.2e}")
+    print(f"EUB_STRIP_SEAM n=1/2:{summary['eUB_0p500']:.10f} n=3/4:{summary['eUB_0p750']:.10f} n=7/8:{summary['eUB_0p875']:.10f} n=1_mps:{summary['eUB_1p000_mps']:.10f}")
+    print(f"NEEL_HF_N1_ARB60 delta={neel['delta']} M={neel['M']} eUB={summary['eUB_1p000_neel_hf']:.10f} min_gap={neel['min_gap']:.4f}")
     print(f"MU_BRACKET [{summary['mu_bracket_min']:.6f}, {summary['mu_bracket_max']:.6f}]")
     print(f"SOS_ARB60_UNCOND_SELF A00<={summary['A00_uncond_self']:.6f} A0pi_site<={summary['A0pi_uncond_self']:.6f}")
     print(f"SOS_ARB60_UNCOND_REF_0.745 A00<={summary['A00_uncond_ref_0p745']:.6f} A0pi_site<={summary['A0pi_uncond_ref_0p745']:.6f}")
